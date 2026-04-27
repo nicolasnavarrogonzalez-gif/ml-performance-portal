@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Gestión de Usuarios — MercadoLibre Performance Portal">
+  <title>Gestión de Usuarios — ML Performance Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+<div class="page-loader" id="loader"><div class="spinner"></div></div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">ML</div>
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-title">Performance Portal</span>
+        <span class="sidebar-logo-sub">MercadoLibre</span>
+      </div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebarAvatar">N</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name" id="sidebarName">Administrador</div>
+        <div class="sidebar-user-role">👑 Admin</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Administración</div>
+      <a href="admin-dashboard.html" class="nav-item"><span class="nav-icon">📊</span> Dashboard Global</a>
+      <a href="admin-users.html" class="nav-item active"><span class="nav-icon">👥</span> Gestión de Usuarios</a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="btn-logout" onclick="authService.logout()"><span style="font-size:16px">🚪</span> Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <div>
+          <div class="topbar-title">Gestión de Usuarios</div>
+          <div class="topbar-sub">Crear, editar y administrar accesos</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" onclick="openModal('create')" id="btn-add-user">
+          <span>➕</span> Nuevo Usuario
+        </button>
+      </div>
+    </header>
+
+    <main class="page-body">
+      <!-- Summary bar -->
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); margin-bottom:20px" id="summaryGrid"></div>
+
+      <!-- Filters -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-input search-input" id="searchInput" placeholder="Buscar por nombre o usuario...">
+        </div>
+        <select class="form-input" id="roleFilter" style="max-width:160px">
+          <option value="">Todos los roles</option>
+          <option value="admin">Admin</option>
+          <option value="employee">Empleado</option>
+        </select>
+        <select class="form-input" id="statusFilter" style="max-width:160px">
+          <option value="">Todos los estados</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+      </div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table id="usersTable">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Rol</th>
+                  <th>Equipo</th>
+                  <th>Ingreso</th>
+                  <th>Estado</th>
+                  <th style="text-align:right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+          <div id="emptyState" style="display:none;text-align:center;padding:40px;color:#9CA3AF">
+            <div style="font-size:40px;margin-bottom:8px">👤</div>
+            <div style="font-size:15px;font-weight:600">No se encontraron usuarios</div>
+            <div style="font-size:13px;margin-top:4px">Intenta con otros filtros</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal Crear/Editar -->
+<div class="modal-overlay" id="userModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalTitle">Nuevo Usuario</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <form id="userForm" novalidate>
+      <input type="hidden" id="editUserId">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px">
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label" for="inputNombre">Nombre completo *</label>
+          <input class="form-input" type="text" id="inputNombre" placeholder="Nombre Apellido" required>
+          <div class="form-error" id="errNombre"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputUsername">Usuario *</label>
+          <input class="form-input" type="text" id="inputUsername" placeholder="nombre.apellido" required>
+          <div class="form-error" id="errUsername"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputTelefono">Teléfono</label>
+          <input class="form-input" type="tel" id="inputTelefono" placeholder="+56 9 XXXX XXXX">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputRole">Rol *</label>
+          <select class="form-select" id="inputRole" required>
+            <option value="">Selecciona...</option>
+            <option value="employee">Empleado</option>
+            <option value="admin">Administrador</option>
+          </select>
+          <div class="form-error" id="errRole"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputEquipo">Equipo</label>
+          <input class="form-input" type="text" id="inputEquipo" value="Representantes Chile">
+        </div>
+        <div class="form-group" id="passwordGroup">
+          <label class="form-label" for="inputPassword">Contraseña temporal *</label>
+          <input class="form-input" type="text" id="inputPassword" placeholder="Mín. 6 caracteres">
+          <div class="form-error" id="errPassword"></div>
+        </div>
+        <div class="form-group" id="statusGroup" style="display:none">
+          <label class="form-label" for="inputActivo">Estado</label>
+          <select class="form-select" id="inputActivo">
+            <option value="true">Activo</option>
+            <option value="false">Inactivo</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+        <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Guardar Usuario</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Confirmar Delete -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <h2 class="modal-title">⚠️ Confirmar eliminación</h2>
+      <button class="modal-close" onclick="closeDeleteModal()">✕</button>
+    </div>
+    <p style="font-size:14px;color:#6B7280;margin-bottom:20px">
+      ¿Estás seguro de que deseas eliminar a <strong id="deleteUserName"></strong>?
+      Esta acción no se puede deshacer.
+    </p>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeDeleteModal()">Cancelar</button>
+      <button class="btn btn-danger" id="confirmDeleteBtn">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="../js/mockData.js"></script>
+<script src="../js/auth.js"></script>
+<script>
+// ── Auth guard ───────────────────────────────────────────────
+const currentUser = authService.requireAuth(['admin']);
+
+// ── State ────────────────────────────────────────────────────
+let users       = JSON.parse(JSON.stringify(window.MOCK_USERS)); // deep clone
+let filteredUsers = [...users];
+let deleteTarget  = null;
+let modalMode     = 'create'; // 'create' | 'edit'
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (currentUser) {
+    document.getElementById('sidebarName').textContent   = currentUser.nombre.split(' ').slice(0,2).join(' ');
+    document.getElementById('sidebarAvatar').textContent = currentUser.nombre.charAt(0);
+  }
+  renderSummary();
+  renderTable(users);
+  document.getElementById('loader').style.display = 'none';
+
+  // Filters
+  document.getElementById('searchInput').addEventListener('input', applyFilters);
+  document.getElementById('roleFilter').addEventListener('change', applyFilters);
+  document.getElementById('statusFilter').addEventListener('change', applyFilters);
+
+  // Form submit
+  document.getElementById('userForm').addEventListener('submit', handleSave);
+});
+
+// ── Summary ──────────────────────────────────────────────────
+function renderSummary() {
+  const activos   = users.filter(u => u.activo).length;
+  const inactivos = users.filter(u => !u.activo).length;
+  const admins    = users.filter(u => u.role === 'admin').length;
+  const emps      = users.filter(u => u.role === 'employee').length;
+  const cards = [
+    { label: 'Total Usuarios', value: users.length,  icon: '👤', color: 'blue' },
+    { label: 'Activos',        value: activos,        icon: '✅', color: 'green' },
+    { label: 'Inactivos',      value: inactivos,      icon: '🚫', color: 'red' },
+    { label: 'Administradores',value: admins,         icon: '👑', color: 'yellow' },
+    { label: 'Empleados',      value: emps,           icon: '👷', color: '' }
+  ];
+  document.getElementById('summaryGrid').innerHTML = cards.map(c => `
+    <div class="kpi-card ${c.color}" style="padding:16px">
+      <div class="kpi-icon" style="font-size:22px;opacity:.15;position:absolute;right:12px;top:12px">${c.icon}</div>
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value" style="font-size:24px">${c.value}</div>
+    </div>
+  `).join('');
+}
+
+// ── Table ────────────────────────────────────────────────────
+function renderTable(data) {
+  const tbody = document.getElementById('usersTableBody');
+  const empty = document.getElementById('emptyState');
+  if (!data.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = data.map(u => `
+    <tr>
+      <td>
+        <div class="user-info-cell">
+          <div class="user-avatar">${u.nombre.charAt(0)}</div>
+          <div>
+            <div style="font-weight:600;font-size:14px">${u.nombre}</div>
+            <div style="font-size:12px;color:#9CA3AF">${u.username}</div>
+          </div>
+        </div>
+      </td>
+      <td>${u.role === 'admin' ? '<span class="badge badge-yellow">👑 Admin</span>' : '<span class="badge badge-blue">👤 Empleado</span>'}</td>
+      <td style="font-size:13px;color:#6B7280">${u.equipo}</td>
+      <td style="font-size:13px;color:#6B7280">${formatDate(u.fechaIngreso)}</td>
+      <td>${u.activo ? '<span class="badge badge-green">● Activo</span>' : '<span class="badge badge-gray">○ Inactivo</span>'}</td>
+      <td style="text-align:right">
+        <div style="display:flex;gap:6px;justify-content:flex-end">
+          <button class="btn btn-ghost btn-sm" onclick="openModal('edit','${u.id}')" title="Editar">✏️ Editar</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete('${u.id}')" title="Eliminar">🗑️</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function formatDate(str) {
+  if (!str) return '—';
+  const d = new Date(str + 'T00:00:00');
+  return d.toLocaleDateString('es-CL', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+// ── Filters ──────────────────────────────────────────────────
+function applyFilters() {
+  const q      = document.getElementById('searchInput').value.toLowerCase();
+  const role   = document.getElementById('roleFilter').value;
+  const status = document.getElementById('statusFilter').value;
+  filteredUsers = users.filter(u => {
+    const matchQ   = !q || u.nombre.toLowerCase().includes(q) || (u.username && u.username.toLowerCase().includes(q));
+    const matchR   = !role   || u.role === role;
+    const matchS   = status === '' || String(u.activo) === status;
+    return matchQ && matchR && matchS;
+  });
+  renderTable(filteredUsers);
+}
+
+// ── Modal ────────────────────────────────────────────────────
+function openModal(mode, userId = null) {
+  modalMode = mode;
+  document.getElementById('userModal').classList.add('open');
+  clearFormErrors();
+
+  if (mode === 'create') {
+    document.getElementById('modalTitle').textContent = '➕ Nuevo Usuario';
+    document.getElementById('saveBtn').textContent = 'Crear Usuario';
+    document.getElementById('userForm').reset();
+    document.getElementById('passwordGroup').style.display = 'block';
+    document.getElementById('statusGroup').style.display = 'none';
+    document.getElementById('editUserId').value = '';
+  } else {
+    const u = users.find(u => u.id === userId);
+    if (!u) return;
+    document.getElementById('modalTitle').textContent = '✏️ Editar Usuario';
+    document.getElementById('saveBtn').textContent = 'Guardar Cambios';
+    document.getElementById('editUserId').value = u.id;
+    document.getElementById('inputNombre').value   = u.nombre;
+    document.getElementById('inputUsername').value = u.username;
+    document.getElementById('inputTelefono').value = u.telefono || '';
+    document.getElementById('inputRole').value     = u.role;
+    document.getElementById('inputEquipo').value   = u.equipo;
+    document.getElementById('inputActivo').value   = String(u.activo);
+    document.getElementById('passwordGroup').style.display = 'none';
+    document.getElementById('statusGroup').style.display = 'block';
+  }
+}
+
+function closeModal() {
+  document.getElementById('userModal').classList.remove('open');
+}
+
+// ── Save ─────────────────────────────────────────────────────
+function handleSave(e) {
+  e.preventDefault();
+  clearFormErrors();
+  let valid = true;
+
+  const nombre   = sanitize(document.getElementById('inputNombre').value.trim());
+  const username = sanitize(document.getElementById('inputUsername').value.trim().toLowerCase());
+  const telefono = sanitize(document.getElementById('inputTelefono').value.trim());
+  const role     = document.getElementById('inputRole').value;
+  const equipo   = sanitize(document.getElementById('inputEquipo').value.trim()) || 'Representantes Chile';
+  const password = sanitize(document.getElementById('inputPassword').value.trim());
+  const activo   = document.getElementById('inputActivo').value === 'true';
+
+  if (!nombre) { showFieldError('errNombre', 'El nombre es obligatorio'); valid = false; }
+  if (!username) { showFieldError('errUsername', 'Ingresa un usuario'); valid = false; }
+  if (!role) { showFieldError('errRole', 'Selecciona un rol'); valid = false; }
+  if (modalMode === 'create' && password.length < 6) {
+    showFieldError('errPassword', 'La contraseña debe tener al menos 6 caracteres'); valid = false;
+  }
+
+  // Email duplicado
+  const editId = document.getElementById('editUserId').value;
+  if (users.find(u => u.username === username && u.id !== editId)) {
+    showFieldError('errUsername', 'Ya existe este usuario'); valid = false;
+  }
+
+  if (!valid) return;
+
+  if (modalMode === 'create') {
+    const newUser = {
+      id: 'usr_' + Date.now(),
+      nombre, username, telefono, role, equipo,
+      password_hash: password,
+      fechaIngreso: new Date().toISOString().split('T')[0],
+      activo: true, avatar: null
+    };
+    users.push(newUser);
+    showToast('✅ Usuario creado exitosamente', 'success');
+  } else {
+    const idx = users.findIndex(u => u.id === editId);
+    if (idx !== -1) {
+      users[idx] = { ...users[idx], nombre, username, telefono, role, equipo, activo };
+    }
+    showToast('✅ Usuario actualizado', 'success');
+  }
+
+  closeModal();
+  applyFilters();
+  renderSummary();
+}
+
+function showFieldError(id, msg) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = msg; el.previousElementSibling && el.previousElementSibling.classList.add('error'); }
+}
+function clearFormErrors() {
+  document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
+  document.querySelectorAll('.form-input.error').forEach(el => el.classList.remove('error'));
+}
+
+// ── Delete ───────────────────────────────────────────────────
+function confirmDelete(userId) {
+  const u = users.find(u => u.id === userId);
+  if (!u) return;
+  deleteTarget = userId;
+  document.getElementById('deleteUserName').textContent = u.nombre;
+  document.getElementById('deleteModal').classList.add('open');
+  document.getElementById('confirmDeleteBtn').onclick = () => {
+    users = users.filter(u => u.id !== deleteTarget);
+    applyFilters();
+    renderSummary();
+    closeDeleteModal();
+    showToast('🗑️ Usuario eliminado', 'info');
+  };
+}
+function closeDeleteModal() {
+  document.getElementById('deleteModal').classList.remove('open');
+  deleteTarget = null;
+}
+
+// ── Sidebar mobile ───────────────────────────────────────────
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('open');
+}
+
+// ── Toast ────────────────────────────────────────────────────
+function showToast(msg, type = 'info') {
+  const tc = document.getElementById('toastContainer');
+  const t  = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  tc.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Portal de Rendimiento Operativo — MercadoLibre">
+  <title>ML Operations Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ml-yellow: #FFE600; --ml-yellow-d: #E6CF00;
+      --ml-blue: #3483FA;   --ml-blue-d: #2968C8;
+      --ml-dark: #1A1A2E;   --ml-sidebar: #0F3460;
+      --ml-gray-100: #F0F2F5; --ml-gray-200: #E4E7EB;
+      --ml-gray-400: #9CA3AF; --ml-text: #1F2937;
+      --red: #EF4444; --green: #22C55E;
+      --radius: 12px; --radius-sm: 8px;
+      --shadow-lg: 0 20px 60px rgba(0,0,0,.18);
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, var(--ml-sidebar) 0%, var(--ml-dark) 60%, #0D1B2A 100%);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px; position: relative; overflow: hidden;
+    }
+    .bg-shape { position: absolute; border-radius: 50%; opacity: .05; animation: float 9s ease-in-out infinite; }
+    .bg-shape-1 { width: 520px; height: 520px; background: var(--ml-yellow); top: -160px; right: -120px; }
+    .bg-shape-2 { width: 320px; height: 320px; background: var(--ml-blue); bottom: -90px; left: -90px; animation-delay: 3s; }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-18px)} }
+
+    .login-card {
+      background: white; border-radius: 20px; box-shadow: var(--shadow-lg);
+      width: 100%; max-width: 420px; overflow: hidden; position: relative; z-index: 1;
+      animation: cardIn .5s ease;
+    }
+    @keyframes cardIn { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+
+    /* Header con logo ML */
+    .card-top {
+      background: var(--ml-yellow);
+      padding: 28px 36px 24px;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .ml-logo {
+      background: white; border-radius: 14px;
+      padding: 10px 18px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.12);
+      display: flex; align-items: center; gap: 10px;
+    }
+    /* SVG Logo MercadoLibre inline */
+    .ml-logo svg { height: 32px; width: auto; }
+    .card-title    { font-size: 21px; font-weight: 800; color: var(--ml-dark); }
+    .card-subtitle { font-size: 13px; color: rgba(26,26,46,.55); font-weight: 500; }
+
+    .card-body { padding: 28px 32px 32px; }
+
+    /* Error box */
+    .error-box {
+      background: #FEE2E2; border: 1px solid #FECACA; border-radius: var(--radius-sm);
+      padding: 10px 14px; font-size: 13px; color: #991B1B;
+      display: none; align-items: center; gap: 8px; margin-bottom: 18px;
+    }
+    .error-box.show { display: flex; animation: cardIn .2s ease; }
+
+    /* Lockout box */
+    .lockout-box {
+      background: #FEF3C7; border: 1px solid #FDE68A; border-radius: var(--radius-sm);
+      padding: 12px 14px; font-size: 13px; color: #92400E;
+      display: none; margin-bottom: 18px;
+      flex-direction: column; gap: 6px;
+    }
+    .lockout-box.show { display: flex; }
+    .lockout-timer { font-size: 22px; font-weight: 800; color: #B45309; letter-spacing: .02em; }
+
+    .form-group { margin-bottom: 18px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--ml-text); margin-bottom: 7px; }
+    .input-wrap { position: relative; }
+    .input-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ml-gray-400); font-size: 16px; pointer-events: none; }
+    .form-input {
+      width: 100%; padding: 12px 14px 12px 40px;
+      border: 1.5px solid var(--ml-gray-200); border-radius: var(--radius-sm);
+      font-size: 15px; font-family: 'Inter', sans-serif; color: var(--ml-text); outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      -webkit-text-security: none;
+    }
+    .form-input:focus { border-color: var(--ml-blue); box-shadow: 0 0 0 3px rgba(52,131,250,.12); }
+    .form-input.shake { animation: shake .4s ease; border-color: var(--red); }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+    .toggle-pass { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--ml-gray-400); font-size: 16px; cursor: pointer; padding: 4px; }
+
+    /* CAPTCHA */
+    .captcha-box {
+      background: var(--ml-gray-100); border: 1.5px solid var(--ml-gray-200);
+      border-radius: var(--radius-sm); padding: 12px 14px;
+      display: none; margin-bottom: 18px;
+    }
+    .captcha-box.show { display: block; }
+    .captcha-label { font-size: 12px; color: var(--ml-gray-400); font-weight: 600; margin-bottom: 8px; }
+    .captcha-question { font-size: 17px; font-weight: 700; color: var(--ml-text); margin-bottom: 8px; }
+    .captcha-input {
+      width: 100%; padding: 8px 12px; border: 1.5px solid var(--ml-gray-200);
+      border-radius: 6px; font-size: 14px; font-family: 'Inter', sans-serif; outline: none;
+    }
+    .captcha-input:focus { border-color: var(--ml-blue); }
+
+    /* Intentos dots */
+    .attempts-row { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px; }
+    .attempt-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ml-gray-200); transition: background .2s; }
+    .attempt-dot.used { background: var(--red); }
+
+    .btn-login {
+      width: 100%; padding: 13px; background: var(--ml-blue); color: white;
+      border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: background .2s, transform .15s, box-shadow .2s;
+      font-family: 'Inter', sans-serif;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-login:hover:not(:disabled) { background: var(--ml-blue-d); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(52,131,250,.38); }
+    .btn-login:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+    .btn-login .spinner { width: 17px; height: 17px; border: 2px solid rgba(255,255,255,.4); border-top-color: white; border-radius: 50%; animation: spin .6s linear infinite; display: none; }
+    .btn-login.loading .spinner { display: block; }
+    .btn-login.loading .btn-text { display: none; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    .card-footer { padding: 0 32px 20px; text-align: center; }
+    .card-footer p { font-size: 11px; color: var(--ml-gray-400); }
+    .card-footer a { color: var(--ml-blue); font-weight: 500; }
+
+    /* Media queries for login responsiveness */
+    @media (max-width: 480px) {
+      body { padding: 12px; }
+      .login-card { border-radius: 12px; }
+      .card-top { padding: 20px 24px 16px; }
+      .ml-logo { padding: 8px 14px; }
+      .ml-logo svg { height: 26px; }
+      .card-title { font-size: 18px; }
+      .card-body { padding: 20px 24px 24px; }
+      .form-input { font-size: 14px; padding: 10px 12px 10px 36px; }
+      .input-icon { left: 10px; font-size: 14px; }
+      .btn-login { padding: 11px; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-shape bg-shape-1"></div>
+  <div class="bg-shape bg-shape-2"></div>
+
+  <div class="login-card" role="main">
+    <div class="card-top">
+      <!-- Logo MercadoLibre SVG oficial -->
+      <div class="ml-logo">
+        <svg viewBox="0 0 180 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Ícono handshake oval amarillo -->
+          <ellipse cx="20" cy="20" rx="18" ry="18" fill="#FFE600"/>
+          <path d="M10 20 C10 14, 14 11, 20 11 C26 11, 30 14, 30 20 C30 26, 26 29, 20 29 C14 29, 10 26, 10 20Z" fill="#FFE600"/>
+          <!-- Manos entrelazadas simplificado -->
+          <path d="M11 21 C12 18, 15 16, 18 17 L20 18 L22 17 C25 16, 28 18, 29 21 C27 23, 24 24, 21 23 L20 22 L19 23 C16 24, 13 23, 11 21Z" fill="#3483FA" opacity=".9"/>
+          <path d="M13 19 C14 17, 16 16.5, 18 17.5 L20 18.5 L22 17.5 C24 16.5, 26 17, 27 19" stroke="white" stroke-width="1" fill="none" opacity=".6"/>
+          <!-- Texto "mercado libre" -->
+          <text x="40" y="16" font-family="Inter,sans-serif" font-size="13" font-weight="800" fill="#333333">mercado</text>
+          <text x="40" y="32" font-family="Inter,sans-serif" font-size="13" font-weight="800" fill="#333333">libre</text>
+        </svg>
+      </div>
+      <div style="text-align:center">
+        <h1 class="card-title">Operations Portal</h1>
+        <p class="card-subtitle">Acceso Interno · Equipo Chile</p>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <!-- Lockout -->
+      <div class="lockout-box" id="lockoutBox" role="alert">
+        <div style="display:flex;align-items:center;gap:8px;font-weight:600">
+          🔒 Acceso temporalmente bloqueado
+        </div>
+        <div class="lockout-timer" id="lockoutTimer">0:00</div>
+        <div style="font-size:12px">Demasiados intentos fallidos. Espera o contacta a TI.</div>
+      </div>
+
+      <!-- Error -->
+      <div class="error-box" id="errorBox" role="alert" aria-live="polite">
+        <span>⚠️</span><span id="errorMsg">Credenciales inválidas.</span>
+      </div>
+
+      <form id="loginForm" novalidate autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="username">Usuario</label>
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input class="form-input" type="text" id="username" name="username"
+              placeholder="" autocomplete="off" autocorrect="off"
+              autocapitalize="none" spellcheck="false" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Contraseña</label>
+          <div class="input-wrap">
+            <span class="input-icon">🔑</span>
+            <input class="form-input" type="password" id="password" name="password"
+              placeholder="" autocomplete="off" required>
+            <span class="toggle-pass" id="togglePass" title="Mostrar">👁</span>
+          </div>
+          <div class="attempts-row" id="attemptsRow" aria-label="Intentos restantes"></div>
+        </div>
+
+        <!-- CAPTCHA (aparece tras 3 intentos) -->
+        <div class="captcha-box" id="captchaBox">
+          <div class="captcha-label">🤖 Verificación de seguridad</div>
+          <div class="captcha-question" id="captchaQuestion"></div>
+          <input class="captcha-input" type="number" id="captchaAnswer" placeholder="Tu respuesta" min="0" max="99">
+        </div>
+
+        <button class="btn-login" type="submit" id="loginBtn">
+          <span class="btn-text">Ingresar</span>
+          <div class="spinner"></div>
+        </button>
+      </form>
+    </div>
+
+    <div class="card-footer">
+      <p>© 2025 MercadoLibre · <a href="#" onclick="return false">Soporte TI Interno</a></p>
+    </div>
+  </div>
+
+  <script src="js/mockData.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // Redirigir si ya está logueado
+    (function() {
+      const u = authService.getCurrentUser();
+      if (u) window.location.href = u.role === 'admin' ? 'pages/admin-dashboard.html' : 'pages/employee-dashboard.html';
+    })();
+
+    const form        = document.getElementById('loginForm');
+    const userInput   = document.getElementById('username');
+    const passInput   = document.getElementById('password');
+    const loginBtn    = document.getElementById('loginBtn');
+    const errorBox    = document.getElementById('errorBox');
+    const errorMsg    = document.getElementById('errorMsg');
+    const lockoutBox  = document.getElementById('lockoutBox');
+    const captchaBox  = document.getElementById('captchaBox');
+
+    let usedAttempts  = 0;
+    const MAX_DOTS    = 5;
+    let captchaA, captchaB, captchaOp;
+    let lockoutInterval;
+
+    // Toggle password
+    document.getElementById('togglePass').addEventListener('click', () => {
+      const show = passInput.type === 'password';
+      passInput.type = show ? 'text' : 'password';
+      document.getElementById('togglePass').textContent = show ? '🙈' : '👁';
+    });
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorBox.classList.add('show');
+      userInput.classList.add('shake');
+      passInput.classList.add('shake');
+      setTimeout(() => { userInput.classList.remove('shake'); passInput.classList.remove('shake'); }, 400);
+      updateDots();
+    }
+
+    function updateDots() {
+      const row = document.getElementById('attemptsRow');
+      row.innerHTML = '';
+      for (let i = 0; i < MAX_DOTS; i++) {
+        const d = document.createElement('div');
+        d.className = 'attempt-dot' + (i < usedAttempts ? ' used' : '');
+        row.appendChild(d);
+      }
+    }
+
+    function generateCaptcha() {
+      const ops = ['+', '-', '×'];
+      captchaOp = ops[Math.floor(Math.random() * 2)]; // solo + y -
+      captchaA  = Math.floor(Math.random() * 10) + 1;
+      captchaB  = Math.floor(Math.random() * 9) + 1;
+      if (captchaOp === '-' && captchaB > captchaA) [captchaA, captchaB] = [captchaB, captchaA];
+      document.getElementById('captchaQuestion').textContent = `¿Cuánto es ${captchaA} ${captchaOp} ${captchaB}?`;
+      document.getElementById('captchaAnswer').value = '';
+    }
+
+    function showLockout(seconds) {
+      lockoutBox.classList.add('show');
+      loginBtn.disabled = true;
+      errorBox.classList.remove('show');
+      captchaBox.classList.remove('show');
+
+      function tick() {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        document.getElementById('lockoutTimer').textContent =
+          `${mins}:${String(secs).padStart(2, '0')}`;
+        if (seconds <= 0) {
+          clearInterval(lockoutInterval);
+          lockoutBox.classList.remove('show');
+          loginBtn.disabled = false;
+          usedAttempts = 0;
+          updateDots();
+        }
+        seconds--;
+      }
+      tick();
+      lockoutInterval = setInterval(tick, 1000);
+    }
+
+    updateDots();
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.classList.remove('show');
+
+      const username = userInput.value.trim();
+      const password = passInput.value.trim();
+
+      if (!username || !password) {
+        showError('Ingresa tu usuario y contraseña.');
+        return;
+      }
+
+      // Verificar CAPTCHA si está visible
+      if (captchaBox.classList.contains('show')) {
+        const ans = parseInt(document.getElementById('captchaAnswer').value);
+        const expected = captchaOp === '+' ? captchaA + captchaB : captchaA - captchaB;
+        if (isNaN(ans) || ans !== expected) {
+          showError('Verificación incorrecta. Intenta de nuevo.');
+          generateCaptcha();
+          return;
+        }
+      }
+
+      loginBtn.classList.add('loading');
+      loginBtn.disabled = true;
+
+      try {
+        const result = await authService.login(username, password);
+
+        if (result.success) {
+          loginBtn.innerHTML = '<span>✅ Acceso concedido</span>';
+          loginBtn.style.background = '#22C55E';
+          setTimeout(() => {
+            window.location.href = result.user.role === 'admin'
+              ? 'pages/admin-dashboard.html'
+              : 'pages/employee-dashboard.html';
+          }, 600);
+        } else {
+          usedAttempts = Math.min(usedAttempts + 1, MAX_DOTS);
+
+          if (result.locked) {
+            showLockout(result.lockSeconds);
+            return;
+          }
+
+          // Mostrar CAPTCHA después del 3er intento
+          if (usedAttempts >= 3) {
+            captchaBox.classList.add('show');
+            generateCaptcha();
+          }
+
+          showError(result.message || 'Credenciales inválidas.');
+          loginBtn.classList.remove('loading');
+          loginBtn.disabled = false;
+        }
+      } catch {
+        showError('Error de conexión. Intenta nuevamente.');
+        loginBtn.classList.remove('loading');
+        loginBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

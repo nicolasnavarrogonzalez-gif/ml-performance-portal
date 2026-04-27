@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor de Equipo — ML Operations Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    /* Hero metric grande (estilo Monitor ML) */
+    .monitor-hero {
+      background: white; border: 1px solid var(--ml-gray-200);
+      border-radius: var(--radius); padding: 20px 24px;
+      margin-bottom: 20px; box-shadow: var(--shadow-sm);
+    }
+    .monitor-title { font-size: 13px; font-weight: 600; color: var(--ml-gray-400); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+    .prod-neta-value { font-size: 48px; font-weight: 800; color: var(--ml-text); line-height: 1; }
+    .prod-neta-sub { display: flex; gap: 24px; margin-top: 12px; flex-wrap: wrap; }
+    .prod-sub-item { display: flex; flex-direction: column; }
+    .prod-sub-label { font-size: 11px; color: var(--ml-gray-400); font-weight: 600; text-transform: uppercase; letter-spacing:.05em; }
+    .prod-sub-value { font-size: 16px; font-weight: 700; color: var(--ml-text); }
+
+    /* Distribución de tiempo como ML */
+    .time-dist {
+      display: flex; align-items: center; gap: 16px;
+      background: white; border: 1px solid var(--ml-gray-200);
+      border-radius: var(--radius); padding: 16px 20px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .time-dist-chart-wrap { width: 80px; height: 80px; flex-shrink: 0; }
+    .time-dist-legend { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .legend-dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .legend-val  { font-weight: 700; color: var(--ml-text); }
+    .legend-time { color: var(--ml-gray-400); }
+
+    /* Tabs */
+    .tab-bar { display: flex; border-bottom: 2px solid var(--ml-gray-200); margin-bottom: 20px; }
+    .tab-btn {
+      padding: 10px 20px; font-size: 13px; font-weight: 600;
+      color: var(--ml-gray-400); cursor: pointer; border: none;
+      background: none; border-bottom: 2px solid transparent;
+      margin-bottom: -2px; transition: all .2s;
+    }
+    .tab-btn.active { color: var(--ml-blue); border-bottom-color: var(--ml-blue); }
+
+    /* Tabla representantes */
+    .rep-table th { font-size: 11px; }
+    .rep-table td { font-size: 13px; }
+    .pef-bar-wrap { display: flex; align-items: center; gap: 8px; min-width: 100px; }
+    .pef-bar { flex: 1; height: 6px; background: var(--ml-gray-200); border-radius: 99px; overflow: hidden; }
+    .pef-fill { height: 100%; border-radius: 99px; }
+    .estado-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+
+    /* Filtros */
+    .monitor-filters {
+      display: flex; align-items: center; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .filter-chip {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--ml-blue-l); color: var(--ml-blue-d);
+      border-radius: 99px; padding: 4px 12px;
+      font-size: 12px; font-weight: 600;
+    }
+    .filter-chip-x { cursor: pointer; opacity: .6; }
+    .filter-chip-x:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="page-loader" id="loader"><div class="spinner"></div></div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon" style="background:var(--ml-yellow);color:#1A1A2E;font-size:11px;font-weight:900">ML</div>
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-title">Operations Portal</span>
+        <span class="sidebar-logo-sub">MercadoLibre Chile</span>
+      </div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebarAvatar">N</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name" id="sidebarName">Administrador</div>
+        <div class="sidebar-user-role">👑 Admin</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Monitor de Equipo</div>
+      <a href="admin-dashboard.html" class="nav-item active"><span class="nav-icon">📊</span> Centro de Control</a>
+      <a href="admin-users.html" class="nav-item"><span class="nav-icon">👥</span> Gestión de Usuarios</a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="btn-logout" onclick="authService.logout()"><span>🚪</span> Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <div>
+          <div class="topbar-title">Monitor de Triage — Equipo</div>
+          <div class="topbar-sub" id="topbarDate"></div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-blue">Turno Actual</span>
+        <span class="badge badge-yellow">👑 Admin</span>
+      </div>
+    </header>
+
+    <main class="page-body">
+
+      <!-- Filtros -->
+      <div class="monitor-filters">
+        <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ml-gray-600)">
+          📅
+          <input type="date" id="dateInput"
+            style="padding:4px 8px;border:1.5px solid var(--ml-gray-200);border-radius:6px;font-size:13px;font-family:Inter,sans-serif;color:var(--ml-text)"
+            onchange="loadDashboard()">
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ml-gray-600)">
+          ⚙️
+          <select id="processSelect"
+            style="padding:5px 10px;border:1.5px solid var(--ml-gray-200);border-radius:6px;font-size:13px;font-family:Inter,sans-serif;color:var(--ml-text)"
+            onchange="loadDashboard()">
+            <option value="priority_sorting">priority_sorting</option>
+          </select>
+        </div>
+        <div class="filter-chip" id="repChip">👥 Representantes (—) <span class="filter-chip-x">✕</span></div>
+      </div>
+
+      <!-- HERO: Productividad Total Neta -->
+      <div class="monitor-hero">
+        <div class="monitor-title">Productividad Total Neta</div>
+        <div class="prod-neta-value" id="heroNeta">—</div>
+        <div class="prod-neta-sub" id="heroSub"></div>
+      </div>
+
+      <!-- Distribución de tiempo + Donut -->
+      <div class="time-dist" id="timeDist">
+        <div class="time-dist-chart-wrap">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div class="time-dist-legend" id="timeLegend"></div>
+      </div>
+
+      <!-- Tabs + Gráficos -->
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab('productividad', this)">Por productividad</button>
+        <button class="tab-btn" onclick="switchTab('atributos', this)">Por atributos</button>
+      </div>
+
+      <!-- Gráfico productividad -->
+      <div id="tab-productividad">
+        <div class="charts-grid" style="margin-bottom:20px">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Prod. Meta vs Prod. Efectiva (PEF)</span>
+            </div>
+            <div class="card-body"><div class="chart-wrapper" style="height:220px"><canvas id="prodChart"></canvas></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">% Utilización del equipo</span>
+            </div>
+            <div class="card-body"><div class="chart-wrapper" style="height:220px"><canvas id="utilChart"></canvas></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gráfico atributos (oculto por defecto) -->
+      <div id="tab-atributos" style="display:none">
+        <div class="charts-grid" style="margin-bottom:20px">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Unidades procesadas por hora</span></div>
+            <div class="card-body"><div class="chart-wrapper" style="height:220px"><canvas id="unitsChart"></canvas></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Distribución por representante</span></div>
+            <div class="card-body"><div class="chart-wrapper" style="height:220px"><canvas id="repDistChart"></canvas></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla de representantes -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Lista de representantes</span>
+          <button class="btn btn-ghost btn-sm" onclick="exportTable()">📤 Exportar</button>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table class="rep-table">
+              <thead>
+                <tr>
+                  <th>Última actividad</th>
+                  <th>ID</th>
+                  <th>Representante</th>
+                  <th>Prod. Meta</th>
+                  <th>Prod. Efectiva (PEF)</th>
+                  <th>Utilización</th>
+                  <th>T. 1er Estado</th>
+                  <th>T. Efectivo</th>
+                  <th>Unidades</th>
+                </tr>
+              </thead>
+              <tbody id="repTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="../js/auth.js"></script>
+<script src="../js/apiService.js"></script>
+<script>
+const currentUser = authService.requireAuth(['admin']);
+
+// Parámetros del TL logueado — usar ldap y warehouse del perfil de usuario
+const TL_LDAP        = currentUser?.ldap           || 'nicnavarrogo';
+const WAREHOUSE      = currentUser?.warehouse      || 'CLRM03';
+const DEFAULT_PROCESS = currentUser?.defaultProcess || 'priority_sorting';
+
+let _liveStats   = null;
+let _charts      = {};
+
+// Fecha de ayer como default (BigQuery suele tener el día anterior completo)
+function yesterday() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!currentUser) return;
+
+  document.getElementById('sidebarName').textContent   = currentUser.nombre.split(' ').slice(0,2).join(' ');
+  document.getElementById('sidebarAvatar').textContent = currentUser.nombre.charAt(0);
+
+  const now = new Date();
+  document.getElementById('topbarDate').textContent =
+    now.toLocaleDateString('es-CL', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  const input = document.getElementById('dateInput');
+  input.value = yesterday();
+  input.max   = ApiService.today();
+
+  // Inicializar el selector con el proceso del usuario
+  document.getElementById('processSelect').value = DEFAULT_PROCESS;
+
+  await loadDashboard();
+});
+
+const PROCESS_LABELS = {
+  priority_sorting: '⚡ Priority Sorting',
+  hu_assembly:      '🛠️ Armado HU',
+  dispatch:         '🚚 Dispatch',
+  picking:          '📦 Picking',
+  light_sorting:    '🔵 Light Sorting',
+  xd_team_leader:   '👑 XD Team Leader',
+};
+
+async function refreshProcessSelector(date) {
+  const sel    = document.getElementById('processSelect');
+  const active = sel.value;
+  try {
+    const procs = await ApiService.getProcesses(date, TL_LDAP, WAREHOUSE);
+    sel.innerHTML = procs.map(p =>
+      `<option value="${p.process}" ${p.process === active ? 'selected' : ''}>
+        ${PROCESS_LABELS[p.process] || p.process}
+        (${p.operators} ops · ${p.total_units.toLocaleString('es-CL')} u)
+      </option>`
+    ).join('');
+  } catch {
+    // si falla no interrumpir el dashboard
+  }
+}
+
+async function loadDashboard() {
+  const date    = document.getElementById('dateInput').value;
+  const process = document.getElementById('processSelect').value;
+  if (!date) return;
+
+  document.getElementById('loader').style.display = 'flex';
+
+  // Destruir gráficos anteriores para evitar duplicados
+  Object.values(_charts).forEach(c => c.destroy());
+  _charts = {};
+
+  try {
+    // Cargar procesos disponibles y actualizar el selector
+    await refreshProcessSelector(date);
+
+    const stats = await ApiService.getTeamStats(date, TL_LDAP, WAREHOUSE, process);
+    _liveStats = stats;
+
+    renderHero(stats);
+    renderTimeDist(stats);
+    renderProdChart(stats.evolucionEquipo);
+    renderUtilChart(stats.evolucionEquipo);
+    renderUnitsChart(stats.representantes);
+    renderRepDistChart(stats.representantes);
+    renderRepTable(stats.representantes);
+
+    document.getElementById('repChip').innerHTML =
+      `👥 Representantes (${stats.activos}) <span class="filter-chip-x">✕</span>`;
+
+  } catch (err) {
+    showToast('⚠️ Error cargando datos: ' + err.message, 'error');
+    console.error(err);
+  }
+
+  document.getElementById('loader').style.display = 'none';
+}
+
+// ── Hero ─────────────────────────────────────────────────────
+function renderHero(stats) {
+  document.getElementById('heroNeta').textContent = stats.prodNetaEquipo.toFixed(2);
+  const utilColor = stats.utilizacionEquipo >= 75 ? '#22C55E' : stats.utilizacionEquipo >= 50 ? '#F59E0B' : '#EF4444';
+  document.getElementById('heroSub').innerHTML = `
+    <div class="prod-sub-item"><span class="prod-sub-label">Unidades</span><span class="prod-sub-value">🏷 ${stats.unidadesTotales.toLocaleString('es-CL')}</span></div>
+    <div class="prod-sub-item"><span class="prod-sub-label">T. Total</span><span class="prod-sub-value">⏱ ${stats.tiempoProceso ?? stats.tiempoEfectivo ?? '—'}</span></div>
+    <div class="prod-sub-item"><span class="prod-sub-label">Representantes</span><span class="prod-sub-value">👥 ${stats.activos ?? 0}</span></div>
+    <div class="prod-sub-item"><span class="prod-sub-label">Prod. Efectiva</span><span class="prod-sub-value" style="color:#3483FA">${stats.prodEfectivaEquipo ?? '—'}</span></div>
+    <div class="prod-sub-item"><span class="prod-sub-label">Utilización</span><span class="prod-sub-value" style="color:${utilColor}">${stats.utilizacionEquipo ?? 0}%</span></div>
+  `;
+}
+
+// ── Distribución de tiempo ────────────────────────────────────
+function renderTimeDist(stats) {
+  const dist = stats.distribucionTiempoEquipo;
+  document.getElementById('timeLegend').innerHTML = dist.map(d => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${d.color}"></div>
+      <span>${d.label}:</span>
+      <span class="legend-val">${d.valor}%</span>
+      <span class="legend-time">(${d.hrs ? d.hrs.toFixed(1) + 'h' : '—'})</span>
+    </div>
+  `).join('');
+
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  _charts.donut = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: dist.map(d => d.label),
+      datasets: [{ data: dist.map(d => d.valor), backgroundColor: dist.map(d => d.color), borderWidth: 0, hoverOffset: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true, cutout: '70%',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw}%` } } }
+    }
+  });
+}
+
+// ── Gráfico Productividad ─────────────────────────────────────
+function renderProdChart(data) {
+  const ctx = document.getElementById('prodChart').getContext('2d');
+  _charts.prod = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.hora),
+      datasets: [
+        {
+          label: 'Prod. Meta',
+          data: data.map(d => d.prodEfectiva),
+          borderColor: '#1A1A2E', backgroundColor: 'transparent',
+          borderWidth: 1.5, tension: .4, pointRadius: 3, borderDash: [4,3]
+        },
+        {
+          label: 'Prod. Efectiva (PEF)',
+          data: data.map(d => d.prodNeta),
+          borderColor: '#3483FA', backgroundColor: 'rgba(52,131,250,.1)',
+          borderWidth: 2.5, tension: .4, pointRadius: 4, fill: true
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { family: 'Inter', size: 11 } } } },
+      scales: {
+        y: { min: 50, grid: { color: '#F0F2F5' }, ticks: { font: { family: 'Inter', size: 11 } } },
+        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } }
+      }
+    }
+  });
+}
+
+// ── Gráfico Utilización ───────────────────────────────────────
+function renderUtilChart(data) {
+  const ctx = document.getElementById('utilChart').getContext('2d');
+  _charts.util = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.hora),
+      datasets: [{
+        label: '% Utilización',
+        data: data.map(d => d.utilizacion),
+        borderColor: '#3483FA', backgroundColor: 'rgba(52,131,250,.08)',
+        borderWidth: 2.5, tension: .4, fill: true, pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 100, grid: { color: '#F0F2F5' }, ticks: { callback: v => v + '%', font: { family: 'Inter', size: 11 } } },
+        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } }
+      }
+    }
+  });
+}
+
+// ── Gráficos por atributos ────────────────────────────────────
+function renderUnitsChart(reps) {
+  const ctx = document.getElementById('unitsChart').getContext('2d');
+  const colors = ['#3483FA','#22C55E','#F59E0B','#A855F7'];
+  _charts.units = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: reps.map(r => r.nombre.split(' ')[0]),
+      datasets: [{
+        label: 'Unidades',
+        data: reps.map(r => r.unidades),
+        backgroundColor: colors, borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: '#F0F2F5' }, ticks: { font: { family: 'Inter', size: 11 } } },
+        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderRepDistChart(reps) {
+  const ctx = document.getElementById('repDistChart').getContext('2d');
+  _charts.repDist = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: reps.map(r => r.nombre.split(' ')[0]),
+      datasets: [
+        { label: 'PEF',      data: reps.map(r => r.prodEfectiva), backgroundColor: '#3483FA', borderRadius: 4 },
+        { label: 'Prod Neta',data: reps.map(r => r.prodNeta),     backgroundColor: '#22C55E', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { family: 'Inter', size: 11 } } } },
+      scales: {
+        y: { grid: { color: '#F0F2F5' }, ticks: { font: { family: 'Inter', size: 11 } } },
+        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } }
+      }
+    }
+  });
+}
+
+// ── Tabla de representantes ───────────────────────────────────
+function renderRepTable(reps) {
+  const estadoColors = { activo: '#22C55E', alerta: '#F59E0B', inactivo: '#EF4444' };
+  document.getElementById('repTableBody').innerHTML = reps.map(r => {
+    const pef       = r.prodEfectiva ?? r.prodNeta ?? 0;
+    const neta      = r.prodNeta ?? 0;
+    const utilColor = r.utilizacion >= 75 ? '#22C55E' : r.utilizacion >= 50 ? '#F59E0B' : '#EF4444';
+    // barra PEF como % del máximo (referencia ~400 UPH para light_sorting)
+    const pefPct    = Math.min(100, Math.round(pef / 4));
+    return `
+      <tr>
+        <td style="color:var(--ml-gray-400);font-size:12px">
+          <span class="estado-dot" style="background:${estadoColors[r.estado]||'#9CA3AF'}"></span>
+          ${r.ultimaActividad}
+        </td>
+        <td style="font-family:monospace;font-size:12px;color:var(--ml-blue)">${r.idMl}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="user-avatar" style="width:28px;height:28px;font-size:11px">${r.nombre.charAt(0).toUpperCase()}</div>
+            <div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span style="font-weight:600;font-size:13px">${r.nombre}</span>
+                ${r.isNH
+                  ? `<span style="background:#FEF3C7;color:#B45309;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;border:1px solid #FDE68A">NH</span>`
+                  : `<span style="background:#F0FDF4;color:#166534;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;border:1px solid #BBF7D0">Nativo</span>`
+                }
+              </div>
+              <div style="font-size:11px;color:var(--ml-gray-400)">${r.ldap || ''}</div>
+            </div>
+          </div>
+        </td>
+        <td style="font-weight:600">${neta}</td>
+        <td>
+          <div class="pef-bar-wrap">
+            <span style="font-weight:700;color:var(--ml-blue);min-width:36px">${pef}</span>
+            <div class="pef-bar"><div class="pef-fill" style="width:${pefPct}%;background:${utilColor}"></div></div>
+          </div>
+        </td>
+        <td>
+          <span class="badge ${r.utilizacion>=75?'badge-green':r.utilizacion>=50?'badge-amber':'badge-red'}">${r.utilizacion}%</span>
+        </td>
+        <td style="color:var(--ml-gray-600);font-size:12px">${r.tiempoPrimerEstado ?? '—'}</td>
+        <td style="font-weight:600">${r.tiempoEfectivo ?? '—'}</td>
+        <td style="font-weight:700;color:var(--ml-text)">${(r.unidades ?? 0).toLocaleString('es-CL')}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ── Tabs ─────────────────────────────────────────────────────
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-productividad').style.display = tab === 'productividad' ? 'block' : 'none';
+  document.getElementById('tab-atributos').style.display     = tab === 'atributos'     ? 'block' : 'none';
+}
+
+function exportTable() {
+  const reps = _liveStats?.representantes;
+  if (!reps?.length) { showToast('Sin datos para exportar', 'error'); return; }
+  let csv = 'ID,Representante,Prod.Meta,PEF,Prod.Neta,Utilizacion,T.Efectivo,Unidades\n';
+  reps.forEach(r => {
+    csv += `${r.idMl},"${r.nombre}",${r.prodMeta},${r.prodEfectiva},${r.prodNeta},${r.utilizacion}%,${r.tiempoEfectivo},${r.unidades}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `monitor_equipo_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('📥 Exportación lista', 'success');
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('open'); }
+function closeSidebar()   { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('open'); }
+function showToast(msg, type='info') {
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+</script>
+</body>
+</html>

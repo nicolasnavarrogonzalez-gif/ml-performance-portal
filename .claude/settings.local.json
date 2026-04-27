@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(cmd /c dir \"C:\\\\Users\\\\nicnavarrogo\\\\.fury\\\\fury_venv\" /a)"
+    ]
+  }
+}
